@@ -164,13 +164,63 @@
   color: #1f2937;
 }
 
-pre {
-  margin: 0;
+/* Fields Table */
+.fields-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+}
+
+.fields-table thead {
   background: #0f172a;
   color: #e2e8f0;
-  padding: 12px;
-  border-radius: 10px;
-  overflow-x: auto;
+}
+
+.fields-table th {
+  text-align: left;
+  padding: 10px 14px;
+  font-weight: 600;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.fields-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+}
+
+.fields-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.fields-table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+.fields-table tbody tr:hover {
+  background: #eef2ff;
+}
+
+.fields-table .field-name {
+  font-weight: 600;
+  color: #334155;
+  white-space: nowrap;
+  width: 30%;
+}
+
+.fields-table .field-value {
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.empty-fields {
+  margin: 0;
+  color: #94a3b8;
+  font-style: italic;
 }
 
 .empty-state p {
