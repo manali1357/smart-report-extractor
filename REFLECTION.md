@@ -1,43 +1,83 @@
 # AI Reflection Log
 
-This project was built from scratch using a combination of manual architecture design and AI-assisted pair programming. As a senior developer, I used AI to accelerate boilerplate generation, pattern matching, and refactoring, while maintaining strict control over the domain logic and production constraints.
+This project was built using AI-assisted pair programming (Antigravity, Claude). I used AI to accelerate boilerplate generation, prompt engineering, and refactoring, while maintaining control over architectural decisions and production constraints.
 
-## Where AI Helped & Prompts Used
+---
 
-1. **Initial Project Scaffolding**
-   - **Prompt Used:** *"I need to build a full-stack 'Smart Report Extractor' that accepts PDF uploads. Give me the CLI commands to initialize a Node.js Express backend and a React Vite frontend in the same repo. Include basic `.env` setup, `multer` for memory storage, and `axios` for the frontend."*
-   - **What it produced:** Fast, accurate CLI commands and the initial `package.json` setup for both folders.
-   - **What I used:** I ran the commands verbatim to save 15 minutes of configuration time.
+## Where AI Helped
 
-2. **PDF Parsing & Text Extraction**
-   - **Prompt Used:** *"Write an Express route that accepts a file upload via multer. Take the file buffer and use `pdf-parse` to extract the text. I need strict error handling: if the file isn't a PDF or if the text is empty, return an HTTP 400 or 422 with a clean JSON error message."*
-   - **What it produced:** A solid route handler (`extract.js`) that correctly hooked up `multer.memoryStorage()` with `pdf-parse`.
-   - **What I used:** The core logic, but I later abstracted the `pdf-parse` logic into its own service (`pdfService.js`) to decouple the router from the extraction library.
+### 1. Project Scaffolding & Initial Setup
 
-3. **Field Extraction Regex & Heuristics**
-   - **Prompt Used:** *"I am building a field extractor for financial and medical reports. Write a JavaScript function that takes a raw text string and uses regex to find: 1. A report date (various formats like DD/MM/YYYY or Month DD, YYYY). 2. A total amount (like 'Total: $100.00'). 3. A customer/patient name."*
-   - **What it produced:** A set of functional regex patterns.
-   - **What I used:** I used the patterns as a baseline, but encapsulated them into an array-based loop so the system could try multiple patterns safely without crashing.
+- **Prompt:** *"I need to build a full-stack 'Smart Report Extractor' that accepts PDF uploads. Give me the CLI commands to initialize a Node.js Express backend and a React Vite frontend in the same repo. Include multer for memory storage, pdf-parse for text extraction, and Zod for config validation."*
+- **What it produced:** Working CLI commands, initial `package.json` setups, and a clean folder structure for both `backend/` and `frontend/`.
+- **What I used:** Ran the setup commands directly, saving roughly 15 minutes of manual configuration.
 
-4. **Fallback Summary Generation**
-   - **Prompt Used:** *"Write a JavaScript function that generates a plain-English summary of a document without using an LLM. It should take the raw extracted text, find the most important sentences (like title, audience, warnings), and combine them into a 4-sentence summary."*
-   - **What it produced:** A heuristic-based function using `.split('\n')` and word frequency.
-   - **What I used:** I used the structural idea but heavily modified the heuristics to specifically look for "Must", "Critical", and "Warning" to ensure high-value information was captured in the fallback summary.
+### 2. PDF Parsing Route with Error Handling
 
-## Moments I Had to Correct, Override, or Discard AI Output
+- **Prompt:** *"Write an Express route that accepts a file upload via multer. Take the file buffer and use pdf-parse to extract the text. I need strict error handling: if the file isn't a PDF or if the text is empty, return HTTP 400 or 422 with a clean JSON error message."*
+- **What it produced:** A solid route handler with `multer.memoryStorage()` and `pdf-parse` integration, including proper MIME type validation.
+- **What I used:** The core logic, but I later refactored `pdf-parse` into its own service (`pdfService.js`) to decouple the router from the parsing library.
 
-1. **Discarded: Synchronous LLM API Calls without Fallbacks**
-   - **AI Output:** The AI initially wrote an `axios.post` call to the OpenAI API that would simply `throw new Error()` if the API key was missing or if the request timed out.
-   - **Correction:** I discarded this approach because the assignment requires high **Reliability** and **Cost control**. I implemented a deterministic fallback strategy (`buildFallbackSummary`) so the user always gets a summary, even if the LLM fails or is disabled to save costs.
+### 3. Regex-Based Field Extraction
 
-2. **Overridden: Overly Complex Regex Validations**
-   - **AI Output:** For extracting the `customerName`, the AI provided a massive, unreadable lookbehind regex that was fragile and likely to break on varying PDF structures.
-   - **Correction:** I overrode this with a simpler, dictionary-based lookup that first detects the `reportType` (e.g., medical vs. invoice) and then applies a much simpler, targeted regex depending on the context.
+- **Prompt:** *"Write a JavaScript function that takes raw PDF text and uses regex to find: a report date in multiple formats (DD/MM/YYYY, Month DD YYYY, etc.), a total amount (like '$1,234.56'), and a customer or patient name."*
+- **What it produced:** A set of functional regex patterns for each field.
+- **What I used:** The patterns as a baseline, but wrapped them in an array-based loop so the system could try multiple patterns safely. I also added report-type-aware customer name detection (different patterns for invoices vs. medical reports).
 
-3. **Corrected: Lack of Input Validation (Accuracy Constraint)**
-   - **AI Output:** The AI assumed the extracted regex strings were always correct and passed them directly to the frontend.
-   - **Correction:** Because "extraction errors have real consequences" (Accuracy constraint), I manually implemented typed formatting (e.g., converting the amount string into an actual floating-point number) and handled null states so the frontend receives a reliable, strongly-typed JSON contract.
+### 4. LLM Integration with Fallback Architecture
 
-4. **Discarded: Over-engineered Queue System**
-   - **AI Output:** When asked about handling high volumes, the AI suggested installing RabbitMQ, Redis, and a background worker system.
-   - **Correction:** Given this is a bounded assignment, that was architectural overkill. I discarded it and instead documented the future scaling path in `DESIGN.md`, keeping the MVP lightweight but acknowledging the **Volume** constraint.
+- **Prompt:** *"I need to call an OpenAI-compatible API to generate document summaries. Build a function that calls the API, but if the API key is missing or the request fails (429, 503, timeout), it should fall back to a local heuristic summary. Never let the full request fail just because the LLM is down."*
+- **What it produced:** A fetch-based LLM caller with AbortController timeouts and a `buildFallbackSummary` function.
+- **What I used:** The structural approach, and then iterated on the prompt engineering multiple times to get ChatGPT-quality summaries.
+
+### 5. LLM-Powered Structured Field Extraction
+
+- **Prompt:** *"Instead of using regex for field extraction, ask the LLM to classify the document type and extract all meaningful structured fields. The LLM should return clean JSON with only non-null fields, adapted to the document type."*
+- **What it produced:** A `extractFieldsWithLlm` function with a carefully crafted prompt that asks the LLM to classify and extract in a single call.
+- **What I used:** Adopted the approach fully, since LLM-based extraction is far more accurate than regex for real-world PDFs with varied layouts.
+
+### 6. Multi-File Upload Support
+
+- **Prompt:** *"Change the backend from single file upload to supporting multiple files. Process each file independently and return an array of per-document results."*
+- **What it produced:** Updated `multer` to use `upload.array()`, a `processOneFile` helper, and `Promise.all` for parallel processing.
+- **What I used:** Adopted directly with minor cleanup.
+
+---
+
+## Where AI Was Wrong or Incomplete
+
+### 1. Discarded: LLM Calls Without Fallbacks
+
+- **AI output:** The AI initially wrote an `axios.post` call to the LLM API that would `throw new Error()` on failure, causing the entire extraction request to fail.
+- **What I did instead:** I implemented a deterministic fallback strategy (`buildFallbackSummary`) so the user always gets a result, even when the LLM is unavailable. This directly addresses the assignment's **Reliability** constraint.
+
+### 2. Corrected: Wrong Model Names
+
+- **AI output:** When switching to Google Gemini, the AI suggested using `gemini-2.5-flash` as the model name. This model doesn't exist — Google's API returned a 503 error.
+- **What I did instead:** I checked Google's documentation and corrected the model name to `gemini-2.0-flash`. Later, when Gemini's free tier hit quota limits (429 errors), I switched to Groq which provides a globally available free tier.
+
+### 3. Overridden: Fragile Regex for Customer Names
+
+- **AI output:** For extracting customer names, the AI provided a massive lookbehind regex that was fragile and unreadable.
+- **What I did instead:** I replaced it with a dictionary-based lookup that first detects the `reportType` (medical vs. invoice) and then applies a simpler, targeted regex depending on the context.
+
+### 4. Corrected: Weak Summary Prompt
+
+- **AI output:** The initial LLM prompt was just *"Summarize this in 3-5 sentences"*. The resulting summaries were generic and missed key details.
+- **What I did instead:** I iterated on the prompt several times, adding specific instructions: cover the entire document, mention specific numbers/dates/names, don't start with "This document", write as a cohesive paragraph. The final prompt produces summaries comparable to ChatGPT's direct output.
+
+### 5. Corrected: Token Limit Too Low
+
+- **AI output:** The token estimator had `MAX_TOKENS = 6000`, which meant the LLM could only read the first few pages of a 20-page PDF.
+- **What I did instead:** Increased the limit so the LLM receives the full document text, dramatically improving summary quality for longer documents.
+
+### 6. Discarded: Over-Engineered Queue System
+
+- **AI output:** When asked about handling high volumes, the AI suggested installing RabbitMQ, Redis, and a background worker system.
+- **What I did instead:** For a bounded assignment, that was architectural overkill. I documented the scaling path in `DESIGN.md` instead, keeping the MVP lightweight while acknowledging the **Volume** constraint.
+
+---
+
+## Summary
+
+AI was most useful for boilerplate generation, prompt iteration, and quickly testing multiple LLM providers. The areas where I had to intervene most were around reliability (fallback paths), accuracy (prompt engineering), and correctness (model names, token limits). The key lesson: AI accelerates the "how" but you still need to own the "what" and "why".

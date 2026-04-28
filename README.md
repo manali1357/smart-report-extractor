@@ -1,105 +1,151 @@
 # Smart Report Extractor
 
-Smart Report Extractor is a full-stack application that accepts PDF reports, extracts structured typed fields, and returns a plain-English summary.
-
-## Tech Stack
-
-- Backend: Node.js, Express, Multer, pdf-parse, Zod
-- Frontend: React (Vite), Axios
-- Optional external dependency: LLM API (OpenAI-compatible chat endpoint)
+A full-stack service that accepts PDF documents, extracts structured data from them, and returns a plain-English summary of each document's content.
 
 ## Features
 
-- Upload PDF file from UI
-- Typed field extraction from multiple report patterns
-- Automatic report type detection (`invoice`, `medical`, `financial_statement`, `general_report`)
-- Summary generation:
-  - LLM summary when configured
-  - Safe fallback summary when LLM config is missing/fails
-- Robust error handling:
-  - Missing file
-  - Wrong file type
-  - Oversized file
-  - PDF text extraction failures
+- **Multi-file upload** — Upload up to 10 PDFs in a single request
+- **AI-powered extraction** — LLM classifies document type and extracts structured, typed fields
+- **Intelligent summarization** — LLM generates comprehensive plain-English summaries per document
+- **Fallback resilience** — Regex-based extraction and heuristic summaries when the LLM is unavailable
+- **Multiple report formats** — Financial reports, invoices, medical reports, legal contracts, resumes, technical guides, and general documents
+- **Clean error handling** — Bad inputs and extraction failures return structured JSON errors
+
+## Tech Stack
+
+| Layer    | Technology                          |
+| -------- | ----------------------------------- |
+| Backend  | Node.js, Express, Multer, pdf-parse, Zod |
+| Frontend | React (Vite), Axios                |
+| LLM      | Groq — Compound Mini, Llama 3.1, Llama 3.3, Llama 4 Scout (all free) |
 
 ## Project Structure
 
-- `backend/` - API for PDF processing and summarization
-- `frontend/` - Web UI for uploading and validating output
-- `DESIGN.md` - Architecture and design decisions
-- `REFLECTION.md` - AI assistance reflection log
+```
+Smart-Report-Extractor/
+├── backend/
+│   ├── src/
+│   │   ├── routes/extract.js         # API route: validation + orchestration
+│   │   ├── services/pdfService.js    # PDF buffer → raw text
+│   │   ├── services/fieldExtractor.js # Regex-based field extraction (fallback)
+│   │   ├── services/summaryService.js # LLM extraction, LLM summary, fallbacks
+│   │   ├── config.js                 # Zod-validated env config
+│   │   └── server.js                 # Express entry point
+│   ├── .env.example
+│   └── package.json
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx                   # Upload UI + results display
+│   │   └── App.css                   # Styling
+│   └── package.json
+├── DESIGN.md                         # Architecture & design decisions
+├── REFLECTION.md                     # AI reflection log (mandatory)
+└── README.md                         # This file
+```
 
-## Setup
+## Setup & Run
 
-### 1) Backend
+### Prerequisites
+
+- Node.js 18+
+- A free API key from one of: [Groq](https://console.groq.com/keys) (recommended), [Google AI Studio](https://aistudio.google.com/app/apikey), or [OpenAI](https://platform.openai.com/api-keys)
+
+### 1. Backend
 
 ```bash
 cd backend
 copy .env.example .env
+# Edit .env and paste your API key
 npm install
 npm run dev
 ```
 
-Backend runs at `http://localhost:4000`.
+Backend runs at **http://localhost:4000**.
 
-Optional `.env` values:
-
-- `PORT` (default `4000`)
-- `MAX_FILE_SIZE_MB` (default `10`)
-- `LLM_API_URL` (OpenAI-compatible chat endpoint)
-- `LLM_API_KEY`
-- `LLM_MODEL`
-
-### 2) Frontend
+### 2. Frontend
 
 ```bash
 cd frontend
-copy .env.example .env
 npm install
 npm run dev
 ```
 
-Frontend runs on Vite dev server and calls backend via `VITE_API_BASE_URL`.
+Frontend runs at **http://localhost:5173**.
 
-## API Contract
+### 3. Environment Variables
 
-### GET `/api/supported-models`
+Edit `backend/.env` with your Groq API key:
 
-Returns available LLM models for the frontend dropdown and the backend default.
+```env
+LLM_API_URL=https://api.groq.com/openai/v1/chat/completions
+LLM_API_KEY=your-groq-api-key
+LLM_MODEL=llama-3.1-8b-instant
+```
 
-### POST `/api/extract`
+Supported models (all free via Groq):
+- `groq/compound-mini`
+- `llama-3.1-8b-instant`
+- `llama-3.3-70b-versatile`
+- `meta-llama/llama-4-scout-17b-16e-instruct`
 
-- Content-Type: `multipart/form-data`
-- Form key: `file` (PDF only)
+## API
 
-Success response includes:
+### `GET /api/supported-models`
 
-- `fileName`
-- `reportType`
-- `fields` (typed object)
-- `summary`
-- `summaryProvider` (`llm` or `fallback`)
-- `modelUsed` (selected/default model when LLM path runs, otherwise `null`)
-- `warning` (nullable)
-- `textPreview`
+Returns available LLM models and the default model.
 
-## Demo Flow
+### `POST /api/extract`
 
-1. Start backend and frontend.
-2. Open frontend URL in browser.
-3. Upload any report PDF (invoice or statement recommended).
-4. Verify extracted fields and summary in result panel.
+Upload one or more PDFs and get structured extraction results.
 
-## Production Hardening (next steps)
+- **Content-Type:** `multipart/form-data`
+- **Form key:** `files` (one or more PDF files)
+- **Optional:** `model` (LLM model name)
 
-- Add asynchronous job queue for high-volume processing
-- Add OCR pipeline for scanned/non-text PDFs
-- Add schema-specific extractors with confidence scoring
-- Add observability (request IDs, metrics, structured logs)
-- Persist extraction results for audit and reprocessing
+**Response:**
 
-## Interview Notes
+```json
+{
+  "results": [
+    {
+      "fileName": "financial-report.pdf",
+      "reportType": "financial_report",
+      "fields": {
+        "reportType": "financial_report",
+        "confidence": 0.95,
+        "revenue": "$142.5M",
+        "net_profit": "$16.8M",
+        "period": "Q3 2024"
+      },
+      "fieldsProvider": "llm",
+      "summary": "GlobalTech Industries reported Q3 2024 revenue of $142.5M...",
+      "summaryProvider": "llm",
+      "modelUsed": "groq/compound-mini",
+      "warning": null
+    }
+  ]
+}
+```
 
-- Explain fallback strategy for reliability/cost control.
-- Explain tradeoff between generic regex extraction and per-template schemas.
-- Explain how to evolve to queue + worker architecture for scale.
+## Testing
+
+```bash
+cd backend
+npm test
+```
+
+Runs unit tests for field extraction and summary service logic.
+
+## Demo
+
+1. Start backend and frontend (see Setup above).
+2. Open **http://localhost:5173** in your browser.
+3. Select one or more PDF files.
+4. Choose an LLM model from the dropdown.
+5. Click **Extract Report**.
+6. View the structured fields table and AI-generated summary for each document.
+
+## Documentation
+
+- **[DESIGN.md](DESIGN.md)** — Architecture, data flow, and how production constraints are addressed
+- **[REFLECTION.md](REFLECTION.md)** — AI reflection log: where AI helped and where it was wrong

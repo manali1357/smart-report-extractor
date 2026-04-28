@@ -1,12 +1,8 @@
 const SUPPORTED_MODELS = [
-  "gemini-2.0-flash",
-  "gemini-1.5-flash",
+  "groq/compound-mini",
   "llama-3.1-8b-instant",
   "llama-3.3-70b-versatile",
-  "gpt-4o-mini",
-  "gpt-4.1-mini",
-  "gpt-4.1",
-  "gpt-4o"
+  "meta-llama/llama-4-scout-17b-16e-instruct"
 ];
 
 function getSupportedModels() {
